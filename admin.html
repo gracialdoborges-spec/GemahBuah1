@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Gemah Buah</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'electric-cobalt': '#2f59f8',
+              'ember-orange': '#ff632a',
+              'volt-lime': '#eaff00',
+              'obsidian': '#000000',
+              'bone': '#f5f4f1',
+              'paper': '#ffffff',
+              'concrete': '#eeeeee',
+              'ash': '#707170',
+              'graphite': '#171717',
+              'mist': '#e3e3e3',
+              'pebble': '#d9d9d9',
+            },
+            fontFamily: {
+              'sans': ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+            },
+            borderRadius: {
+              'nav': '4px',
+              'tags': '4px',
+              'cards': '16px',
+              'images': '8px',
+              'buttons': '50px',
+            }
+          }
+        }
+      }
+    </script>
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- XLSX untuk export Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- jsPDF untuk export PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body class="bg-bone text-obsidian font-sans min-h-screen flex flex-col md:flex-row">
+
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-paper border-b md:border-b-0 md:border-r border-concrete flex flex-col shrink-0">
+        <!-- Sidebar Brand -->
+        <div class="p-6 border-b border-concrete flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="text-3xl">🥭</span>
+                <div>
+                    <h1 class="text-lg font-bold text-graphite tracking-tight">Gemah <span class="text-electric-cobalt">Buah</span></h1>
+                    <p class="text-[10px] text-ash tracking-widest font-semibold uppercase">Admin Panel</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Navigation -->
+        <nav class="p-4 space-y-1.5 flex-1">
+            <button 
+                onclick="switchTab('dashboard')" 
+                id="menu-dashboard"
+                class="w-full text-left px-5 py-3 rounded-full text-sm font-semibold tracking-wide flex items-center gap-3 transition-all duration-150 bg-electric-cobalt text-white"
+            >
+                <i class="fas fa-chart-line w-5 text-center"></i> Dashboard
+            </button>
+            
+            <button 
+                onclick="switchTab('tambah')" 
+                id="menu-tambah"
+                class="w-full text-left px-5 py-3 rounded-full text-sm font-semibold tracking-wide flex items-center gap-3 transition-all duration-150 text-ash hover:text-graphite hover:bg-bone"
+            >
+                <i class="fas fa-plus-circle w-5 text-center"></i> Tambah Buah
+            </button>
+
+            <button 
+                onclick="switchTab('kelola')" 
+                id="menu-kelola"
+                class="w-full text-left px-5 py-3 rounded-full text-sm font-semibold tracking-wide flex items-center gap-3 transition-all duration-150 text-ash hover:text-graphite hover:bg-bone"
+            >
+                <i class="fas fa-boxes w-5 text-center"></i> Kelola Produk
+            </button>
+
+            <button 
+                onclick="switchTab('riwayat')" 
+                id="menu-riwayat"
+                class="w-full text-left px-5 py-3 rounded-full text-sm font-semibold tracking-wide flex items-center gap-3 transition-all duration-150 text-ash hover:text-graphite hover:bg-bone"
+            >
+                <i class="fas fa-history w-5 text-center"></i> Riwayat Transaksi
+            </button>
+        </nav>
+
+        <!-- Sidebar Footer / Keluar -->
+        <div class="p-4 border-t border-concrete">
+            <button 
+                onclick="location.href='index.html'" 
+                class="w-full px-5 py-3 bg-bone border border-concrete text-graphite rounded-full text-sm font-semibold tracking-wide hover:border-obsidian active:scale-98 transition-all duration-150 flex items-center justify-center gap-2"
+            >
+                <i class="fas fa-arrow-left"></i> Kembali ke Kasir
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-6 md:p-8 lg:p-10 max-w-[1200px] w-full mx-auto space-y-8 overflow-y-auto">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center border-b border-concrete pb-5">
+            <div>
+                <h2 id="activeTabTitle" class="text-2xl font-bold tracking-tight text-graphite">Dashboard</h2>
+                <p id="activeTabDesc" class="text-xs text-ash mt-1">Ikhtisar data transaksi, omset, dan laporan keuangan toko.</p>
+            </div>
+            <div class="px-4 py-2 bg-paper border border-concrete rounded-nav text-xs font-mono text-graphite flex gap-3">
+                <span id="liveTime">--:--:--</span>
+            </div>
+        </header>
+
+        <!-- SECTION: DASHBOARD -->
+        <div id="section-dashboard" class="space-y-8 block">
+            <!-- Statistik Grid -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-paper rounded-cards border border-concrete p-5 text-center">
+                    <h3 id="totalProduk" class="text-3xl font-black text-electric-cobalt mb-1">0</h3>
+                    <p class="text-xs font-bold text-ash uppercase tracking-wider">Total Produk</p>
+                </div>
+                <div class="bg-paper rounded-cards border border-concrete p-5 text-center">
+                    <h3 id="totalStok" class="text-3xl font-black text-electric-cobalt mb-1">0</h3>
+                    <p class="text-xs font-bold text-ash uppercase tracking-wider">Total Stok (kg)</p>
+                </div>
+                <div class="bg-paper rounded-cards border border-concrete p-5 text-center">
+                    <h3 id="totalTransaksi" class="text-3xl font-black text-electric-cobalt mb-1">0</h3>
+                    <p class="text-xs font-bold text-ash uppercase tracking-wider">Total Transaksi</p>
+                </div>
+                <div class="bg-paper rounded-cards border border-concrete p-5 text-center">
+                    <h3 id="totalOmset" class="text-3xl font-black text-electric-cobalt mb-1">Rp 0</h3>
+                    <p class="text-xs font-bold text-ash uppercase tracking-wider">Total Omset</p>
+                </div>
+            </div>
+
+            <!-- Laporan Keuangan Panel -->
+            <div class="bg-paper rounded-cards border border-concrete p-6 space-y-6">
+                <h2 class="text-lg font-bold tracking-tight text-graphite flex items-center gap-2 border-b border-concrete pb-3">
+                    <i class="fas fa-chart-line text-electric-cobalt"></i> Laporan Keuangan
+                </h2>
+                
+                <!-- Filter Tanggal Spesifik -->
+                <div class="bg-bone border border-concrete p-5 rounded-cards space-y-4">
+                    <h3 class="text-xs font-bold text-graphite uppercase tracking-wider"><i class="fas fa-calendar-alt mr-1"></i> Filter Tanggal Spesifik</h3>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="date" id="filterTanggalSpesifik" class="px-5 py-3 bg-paper border border-concrete text-obsidian rounded-full text-sm focus:outline-none focus:border-electric-cobalt flex-1">
+                        <button class="px-6 py-3 bg-electric-cobalt text-white font-semibold rounded-full hover:bg-opacity-90 active:scale-98 transition-all duration-150" onclick="filterLaporanByDate()"><i class="fas fa-calendar-day"></i> Tampilkan</button>
+                        <button class="px-6 py-3 bg-pebble text-graphite font-semibold rounded-full hover:bg-opacity-95 active:scale-98 transition-all duration-150" onclick="resetFilterDate()"><i class="fas fa-sync-alt"></i> Reset</button>
+                    </div>
+                    
+                    <div id="tanggalSpesifikResult" class="hidden bg-paper border border-concrete p-4 rounded-cards">
+                        <div class="text-sm font-bold text-graphite mb-3" id="selectedDateDisplay"></div>
+                        <div class="grid grid-cols-2 gap-4 text-sm mb-4">
+                            <div class="bg-bone p-3 rounded-nav">Omset: <strong id="dateOmset" class="text-green-600">Rp 0</strong></div>
+                            <div class="bg-bone p-3 rounded-nav">Transaksi: <strong id="dateTransaksiCount">0</strong></div>
+                        </div>
+                        <div id="dateTransaksiList" class="divide-y divide-concrete max-height-[200px] overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Filter Cepat & Export -->
+                <div class="flex flex-wrap gap-3">
+                    <button class="px-5 py-3 bg-bone border border-concrete text-graphite rounded-full text-xs font-bold uppercase tracking-wider hover:border-obsidian active:scale-98 transition-all" onclick="filterLaporan('hari')">Hari Ini</button>
+                    <button class="px-5 py-3 bg-bone border border-concrete text-graphite rounded-full text-xs font-bold uppercase tracking-wider hover:border-obsidian active:scale-98 transition-all" onclick="filterLaporan('bulan')">Bulan Ini</button>
+                    <button class="px-5 py-3 bg-bone border border-concrete text-graphite rounded-full text-xs font-bold uppercase tracking-wider hover:border-obsidian active:scale-98 transition-all" onclick="filterLaporan('tahun')">Tahun Ini</button>
+                    
+                    <button class="px-5 py-3 bg-electric-cobalt text-white rounded-full text-xs font-bold uppercase tracking-wider hover:bg-opacity-90 active:scale-98 transition-all ml-auto flex items-center gap-1.5" onclick="exportLaporanAdmin()">
+                        <i class="fas fa-file-excel"></i> Export Excel
+                    </button>
+                    <button class="px-5 py-3 bg-electric-cobalt text-white rounded-full text-xs font-bold uppercase tracking-wider hover:bg-opacity-90 active:scale-98 transition-all flex items-center gap-1.5" onclick="exportToPDFAdmin()">
+                        <i class="fas fa-file-pdf"></i> Export PDF
+                    </button>
+                </div>
+
+                <div id="laporanContent" class="bg-bone rounded-cards p-4 border border-concrete overflow-hidden">
+                    <!-- Rendered via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION: TAMBAH BUAH -->
+        <div id="section-tambah" class="bg-paper rounded-cards border border-concrete p-6 space-y-6 hidden">
+            <h2 class="text-lg font-bold tracking-tight text-graphite flex items-center gap-2 border-b border-concrete pb-3">
+                <i class="fas fa-plus-circle text-electric-cobalt"></i> Tambah Produk Baru
+            </h2>
+            <div class="space-y-4 max-w-xl">
+                <div>
+                    <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2">Nama Buah</label>
+                    <input type="text" id="namaBaru" class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian focus:border-electric-cobalt focus:outline-none rounded-full text-sm" placeholder="Nama Buah">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2">Harga / kg</label>
+                        <input type="number" id="hargaBaru" class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian focus:border-electric-cobalt focus:outline-none rounded-full text-sm" placeholder="Harga/kg">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2">Stok Awal (kg)</label>
+                        <input type="number" id="stokBaru" class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian focus:border-electric-cobalt focus:outline-none rounded-full text-sm" placeholder="Stok (kg)">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2">Gambar (Path / URL)</label>
+                    <input type="text" id="gambarBaru" class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian focus:border-electric-cobalt focus:outline-none rounded-full text-sm" placeholder="Contoh: https://fkeiggoxcllwyugurgpr.supabase.co/storage/v1/object/public/products/Apel.jpg">
+                </div>
+                
+                <button class="py-4 px-8 bg-electric-cobalt text-white font-semibold rounded-full hover:bg-opacity-90 active:scale-98 transition-all duration-150 flex items-center justify-center gap-2" onclick="tambahProduk()">
+                    <i class="fas fa-plus"></i> Tambah Produk
+                </button>
+            </div>
+        </div>
+
+        <!-- SECTION: KELOLA PRODUK -->
+        <div id="section-kelola" class="bg-paper rounded-cards border border-concrete p-6 space-y-6 hidden">
+            <div class="flex justify-between items-center border-b border-concrete pb-3">
+                <h2 class="text-lg font-bold tracking-tight text-graphite flex items-center gap-2">
+                    <i class="fas fa-boxes text-electric-cobalt"></i> Daftar Produk
+                </h2>
+                <button onclick="resetAllStokAdmin()" class="px-4 py-2 bg-pebble text-graphite rounded-full text-xs font-bold uppercase tracking-wider hover:bg-opacity-95 transition-all">
+                    Reset Semua Stok ke 100kg
+                </button>
+            </div>
+            
+            <div class="overflow-x-auto border border-concrete rounded-cards">
+                <table class="w-full border-collapse text-left text-sm">
+                    <thead>
+                        <tr class="bg-bone border-b border-concrete text-xs font-bold uppercase text-graphite tracking-wider">
+                            <th class="p-3">ID</th>
+                            <th class="p-3">Gambar</th>
+                            <th class="p-3">Nama</th>
+                            <th class="p-3">Harga/kg</th>
+                            <th class="p-3">Stok</th>
+                            <th class="p-3 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="produkList" class="divide-y divide-concrete">
+                        <!-- Rendered via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SECTION: RIWAYAT TRANSAKSI -->
+        <div id="section-riwayat" class="bg-paper rounded-cards border border-concrete p-6 space-y-6 hidden">
+            <div class="flex justify-between items-center border-b border-concrete pb-3">
+                <h2 class="text-lg font-bold tracking-tight text-graphite flex items-center gap-2">
+                    <i class="fas fa-history text-electric-cobalt"></i> Riwayat Transaksi
+                </h2>
+                <button onclick="hapusSemuaRiwayatAdmin()" class="px-4 py-2 bg-red-50 text-red-600 rounded-full text-xs font-bold uppercase tracking-wider hover:bg-red-100 transition-all flex items-center gap-1.5">
+                    <i class="fas fa-trash-alt"></i> Hapus Semua Riwayat
+                </button>
+            </div>
+            <div id="riwayatAdmin" class="space-y-4">
+                <!-- Rendered via JS -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="adminToast" class="fixed bottom-6 right-6 px-6 py-3.5 text-white font-semibold rounded-cards hidden z-50 transition-all duration-300">
+        Toast Message
+    </div>
+
+    <script src="admin.js"></script>
+</body>
+</html>

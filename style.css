@@ -1,0 +1,79 @@
+/* style.css - Custom Overrides & Dark Mode support */
+
+/* Dark Mode styles when .dark class is on the html/root element */
+html.dark body {
+    background-color: #171717 !important; /* Graphite */
+    color: #f5f4f1 !important; /* Bone */
+}
+
+html.dark .bg-paper {
+    background-color: #000000 !important; /* Obsidian */
+}
+
+html.dark .bg-bone {
+    background-color: #171717 !important; /* Graphite */
+}
+
+html.dark .border-concrete {
+    border-color: #707170 !important; /* Ash */
+}
+
+html.dark .border-obsidian {
+    border-color: #ffffff !important;
+}
+
+html.dark .text-graphite,
+html.dark .text-obsidian {
+    color: #ffffff !important;
+}
+
+html.dark .text-ash {
+    color: #d9d9d9 !important;
+}
+
+html.dark input,
+html.dark select {
+    background-color: #171717 !important;
+    border-color: #707170 !important;
+    color: #ffffff !important;
+}
+
+html.dark .bg-volt-lime {
+    background-color: #eaff00 !important; /* Tetap Volt Lime */
+    color: #000000 !important;
+}
+
+html.dark table thead tr {
+    background-color: #171717 !important;
+    color: #ffffff !important;
+}
+
+html.dark table tbody tr:hover {
+    background-color: #171717 !important;
+}
+
+/* Custom smooth transitions */
+.transition-all {
+    transition-property: all;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 150ms;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #f5f4f1; /* Bone bg */
+}
+html.dark ::-webkit-scrollbar-track {
+    background: #171717;
+}
+::-webkit-scrollbar-thumb {
+    background: #d9d9d9; /* Pebble */
+    border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #707170; /* Ash */
+}
