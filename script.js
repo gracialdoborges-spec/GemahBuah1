@@ -595,7 +595,7 @@ function cetakStrukPDF(transaksi) {
 
 // ==================== BUKA KONFIRMASI WHATSAPP ====================
 function bukaKonfirmasiWhatsApp(transaksi) {
-    const adminPhone = '6281234567890'; // Nomor WA Business Admin
+    const adminPhone = '6281215100164'; // Nomor WA Business Admin
     
     let message = `*KONFIRMASI PESANAN - GEMAH BUAH*\n`;
     message += `------------------------------------\n`;
