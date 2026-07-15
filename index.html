@@ -43,6 +43,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- jsPDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- jsPDF-AutoTable -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
   </head>
   <body class="bg-bone text-obsidian font-sans min-h-screen relative overflow-x-hidden pb-20">
     
@@ -202,19 +204,60 @@
 
             <div class="space-y-4 border-t border-concrete pt-6">
               <div>
-                <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2"><i class="fas fa-money-bill-wave mr-1"></i> Uang Dibayar</label>
-                <input
-                  type="number"
-                  id="uangBayar"
-                  placeholder="Masukkan nominal"
-                  class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian placeholder-ash focus:border-electric-cobalt focus:outline-none rounded-full text-sm"
-                  oninput="hitungKembalian()"
-                />
+                <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2"><i class="fas fa-wallet mr-1"></i> Metode Pembayaran</label>
+                <select id="metodePembayaran" onchange="switchMetodePembayaran()" class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian focus:border-electric-cobalt focus:outline-none rounded-full text-sm">
+                  <option value="Tunai">💵 Tunai (Cash)</option>
+                  <option value="QRIS">📱 QRIS</option>
+                  <option value="Transfer">🏦 Transfer Bank BCA</option>
+                </select>
               </div>
 
-              <div class="bg-bone border border-concrete p-4 rounded-cards flex justify-between items-center">
-                <span class="text-xs font-bold text-ash uppercase tracking-wider">Kembalian</span>
-                <span class="text-lg font-bold text-graphite" id="kembalianView">Rp 0</span>
+              <!-- Pembayaran Tunai -->
+              <div id="panelTunai" class="space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2"><i class="fas fa-money-bill-wave mr-1"></i> Uang Dibayar</label>
+                  <input
+                    type="number"
+                    id="uangBayar"
+                    placeholder="Masukkan nominal"
+                    class="w-full px-5 py-3.5 bg-paper border border-concrete text-obsidian placeholder-ash focus:border-electric-cobalt focus:outline-none rounded-full text-sm"
+                    oninput="hitungKembalian()"
+                  />
+                </div>
+
+                <div class="bg-bone border border-concrete p-4 rounded-cards flex justify-between items-center">
+                  <span class="text-xs font-bold text-ash uppercase tracking-wider">Kembalian</span>
+                  <span class="text-lg font-bold text-graphite" id="kembalianView">Rp 0</span>
+                </div>
+              </div>
+
+              <!-- Pembayaran QRIS -->
+              <div id="panelQRIS" class="hidden space-y-4 p-4 bg-bone border border-concrete rounded-cards text-center">
+                <span class="text-xs font-bold text-ash uppercase tracking-wider block">Scan QRIS Untuk Bayar</span>
+                <div class="flex justify-center my-2">
+                  <img id="qrisImage" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=GemahBuahPayment" class="border border-concrete p-2 bg-white rounded-images w-[150px] h-[150px]" alt="QRIS QR Code">
+                </div>
+                <p class="text-xs text-ash">Silakan scan dan lakukan pembayaran sesuai total belanja Anda.</p>
+              </div>
+
+              <!-- Pembayaran Transfer -->
+              <div id="panelTransfer" class="hidden space-y-3 p-5 bg-bone border border-concrete rounded-cards">
+                <span class="text-xs font-bold text-ash uppercase tracking-wider block mb-1">Detail Transfer Bank</span>
+                <div class="flex justify-between text-sm">
+                  <span class="text-ash font-medium">Bank</span>
+                  <span class="font-bold text-graphite">BCA</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-ash font-medium">No. Rekening</span>
+                  <span class="font-mono font-bold text-graphite">123-456-7890</span>
+                </div>
+                <div class="flex justify-between text-sm">
+                  <span class="text-ash font-medium">Atas Nama</span>
+                  <span class="font-bold text-graphite">Gemah Buah</span>
+                </div>
+                <div class="text-[10px] text-ash text-center mt-2 border-t border-concrete pt-2">
+                  Harap transfer pas sesuai nominal total belanja Anda.
+                </div>
               </div>
             </div>
 
@@ -262,12 +305,50 @@
     </div>
 
     <!-- Go to Admin FAB -->
-    <button class="fixed bottom-6 right-6 w-14 h-14 bg-electric-cobalt text-white rounded-full flex items-center justify-center shadow-none hover:bg-opacity-90 active:scale-95 transition-all duration-150 z-40" onclick="goToAdmin()">
+    <button id="adminFab" class="fixed bottom-6 right-6 w-14 h-14 bg-electric-cobalt text-white rounded-full flex items-center justify-center shadow-none hover:bg-opacity-90 active:scale-95 transition-all duration-150 z-40" onclick="goToAdmin()">
       <i class="fas fa-user-shield text-lg"></i>
     </button>
 
-    <!-- Toast Notification -->
-    <div class="toast fixed bottom-6 left-6 px-6 py-3.5 text-white font-semibold rounded-cards hidden z-50 transition-all duration-300" id="toast">
+    <!-- WhatsApp Business Floating Button -->
+    <a href="https://wa.me/6281234567890?text=Halo%20Admin%20Gemah%20Buah%2C%20saya%20ingin%20bertanya%20tentang%20produk%20buah." target="_blank" class="fixed bottom-6 left-6 w-14 h-14 bg-green-500 text-white rounded-full flex items-center justify-center shadow-lg hover:bg-green-600 hover:scale-105 active:scale-95 transition-all duration-150 z-40" id="whatsappFab">
+      <i class="fab fa-whatsapp text-2xl"></i>
+    </a>
+
+    <!-- Success Transaction Modal -->
+    <div id="successModal" class="fixed inset-0 bg-obsidian bg-opacity-50 flex items-center justify-center p-4 hidden z-50 transition-opacity duration-300">
+      <div class="bg-paper rounded-cards border border-concrete max-w-md w-full p-6 text-center space-y-6 transform scale-95 transition-transform duration-300">
+        <div class="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto text-2xl animate-bounce">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="space-y-2">
+          <h3 class="text-2xl font-black text-graphite">Transaksi Berhasil!</h3>
+          <p class="text-sm text-ash">Pesanan Anda telah berhasil disimpan dan diproses.</p>
+        </div>
+        
+        <!-- Summary detail -->
+        <div class="bg-bone border border-concrete p-4 rounded-cards text-left space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-ash font-medium">No. Transaksi</span><span id="modalOrderId" class="font-mono font-bold text-graphite">-</span></div>
+          <div class="flex justify-between"><span class="text-ash font-medium">Metode Pembayaran</span><span id="modalPaymentMethod" class="font-bold text-graphite">-</span></div>
+          <div class="flex justify-between"><span class="text-ash font-medium">Total Tagihan</span><span id="modalTotal" class="font-bold text-electric-cobalt">-</span></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button onclick="cetakPDFTerakhir()" class="py-3 px-4 bg-paper border border-concrete text-graphite font-bold rounded-full hover:border-obsidian active:scale-98 transition-all text-sm flex items-center justify-center gap-2">
+            <i class="fas fa-file-pdf text-red-500"></i> Cetak PDF
+          </button>
+          <button onclick="hubungiWATerakhir()" class="py-3 px-4 bg-green-500 text-white font-bold rounded-full hover:bg-green-600 active:scale-98 transition-all text-sm flex items-center justify-center gap-2">
+            <i class="fab fa-whatsapp"></i> Konfirmasi WA
+          </button>
+        </div>
+        
+        <button onclick="tutupSuccessModal()" class="w-full py-3.5 px-4 bg-electric-cobalt text-white font-bold rounded-full hover:bg-opacity-90 active:scale-98 transition-all text-sm">
+          Belanja Lagi
+        </button>
+      </div>
+    </div>
+
+    <!-- Toast Notification (Dinaikkan agar tidak overlap WA FAB) -->
+    <div class="toast fixed bottom-24 left-6 px-6 py-3.5 text-white font-semibold rounded-cards hidden z-50 transition-all duration-300" id="toast">
       ✓ Produk ditambahkan
     </div>
 

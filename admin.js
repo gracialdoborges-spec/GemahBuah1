@@ -116,16 +116,18 @@ async function loadRiwayatAdmin() {
         return;
     }
 
-    riwayat = data.map(r => ({
-        id: r.id,
-        tanggal: r.tanggal,
-        tanggalFormatted: new Date(r.tanggal).toLocaleString('id-ID'),
-        items: r.items || [],
-        total: r.total,
-        bayar: r.bayar,
-        kembalian: r.kembalian,
-        kasir: r.kasir
-    }));
+    riwayat = data
+        .filter(r => r.kasir !== 'system_accounts')
+        .map(r => ({
+            id: r.id,
+            tanggal: r.tanggal,
+            tanggalFormatted: new Date(r.tanggal).toLocaleString('id-ID'),
+            items: r.items || [],
+            total: r.total,
+            bayar: r.bayar,
+            kembalian: r.kembalian,
+            kasir: r.kasir
+        }));
 
     renderRiwayatAdmin();
     updateStatistik();
@@ -317,6 +319,56 @@ function updateStatistik() {
 
     const totalOmset = riwayat.reduce((sum, r) => sum + (r.total || 0), 0);
     if (totalOmsetElem) totalOmsetElem.innerText = `Rp ${formatRupiah(totalOmset)}`;
+
+    // Kalkulasi Statistik Metode Pembayaran
+    let tunaiOmset = 0, tunaiTrx = 0;
+    let qrisOmset = 0, qrisTrx = 0;
+    let transferOmset = 0, transferTrx = 0;
+
+    riwayat.forEach(r => {
+        // Deteksi metode pembayaran
+        let metode = 'Tunai'; // Default fallback
+        
+        // Cari di data item pertama
+        if (r.items && r.items[0] && r.items[0].metode_pembayaran) {
+            metode = r.items[0].metode_pembayaran;
+        } else if (r.kasir && r.kasir.includes('(')) {
+            // Atau parse dari format kasir: "username (Metode)"
+            const match = r.kasir.match(/\(([^)]+)\)/);
+            if (match && match[1]) {
+                const parsedVal = match[1].trim();
+                if (parsedVal === 'Tunai' || parsedVal === 'QRIS' || parsedVal === 'Transfer') {
+                    metode = parsedVal;
+                }
+            }
+        }
+
+        const amt = r.total || 0;
+        if (metode === 'Tunai') {
+            tunaiOmset += amt;
+            tunaiTrx++;
+        } else if (metode === 'QRIS') {
+            qrisOmset += amt;
+            qrisTrx++;
+        } else if (metode === 'Transfer') {
+            transferOmset += amt;
+            transferTrx++;
+        }
+    });
+
+    const omsetTunaiEl = document.getElementById('omsetTunai');
+    const transaksiTunaiEl = document.getElementById('transaksiTunai');
+    const omsetQRISEl = document.getElementById('omsetQRIS');
+    const transaksiQRISEl = document.getElementById('transaksiQRIS');
+    const omsetTransferEl = document.getElementById('omsetTransfer');
+    const transaksiTransferEl = document.getElementById('transaksiTransfer');
+
+    if (omsetTunaiEl) omsetTunaiEl.innerText = `Rp ${formatRupiah(tunaiOmset)}`;
+    if (transaksiTunaiEl) transaksiTunaiEl.innerText = `${tunaiTrx} trx`;
+    if (omsetQRISEl) omsetQRISEl.innerText = `Rp ${formatRupiah(qrisOmset)}`;
+    if (transaksiQRISEl) transaksiQRISEl.innerText = `${qrisTrx} trx`;
+    if (omsetTransferEl) omsetTransferEl.innerText = `Rp ${formatRupiah(transferOmset)}`;
+    if (transaksiTransferEl) transaksiTransferEl.innerText = `${transferTrx} trx`;
 }
 
 // ==================== LAPORAN & FILTER ====================

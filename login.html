@@ -31,6 +31,8 @@
         }
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-bone min-h-screen flex items-center justify-center font-sans p-4">
     <div class="bg-paper max-w-md w-full rounded-2xl p-8 border border-concrete">
@@ -40,7 +42,24 @@
             <p class="text-sm text-ash mt-1">Premium Fruit Store — Sistem Kasir</p>
         </div>
 
-        <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-6">
+        <!-- Selector Tabs -->
+        <div class="flex border-b border-concrete mb-6">
+            <button type="button" id="tabLogin" onclick="setFormMode('login')" class="flex-1 pb-3 text-sm font-bold border-b-2 border-electric-cobalt text-electric-cobalt uppercase tracking-wider transition-all duration-150">Login</button>
+            <button type="button" id="tabRegister" onclick="setFormMode('register')" class="flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-ash hover:text-graphite uppercase tracking-wider transition-all duration-150">Daftar Akun</button>
+        </div>
+
+        <form id="authForm" onsubmit="handleSubmit(event)" class="space-y-6">
+            <!-- Nama Lengkap (Hanya untuk register) -->
+            <div id="fullNameGroup" class="hidden">
+                <label for="fullName" class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2">Nama Lengkap</label>
+                <input 
+                    type="text" 
+                    id="fullName" 
+                    placeholder="Masukkan nama lengkap Anda" 
+                    class="w-full px-6 py-4 bg-paper border border-concrete text-obsidian placeholder-ash focus:border-electric-cobalt focus:outline-none rounded-full transition-all duration-200"
+                >
+            </div>
+
             <div>
                 <label for="username" class="block text-xs font-semibold text-graphite uppercase tracking-wider mb-2">Username</label>
                 <input 
@@ -67,9 +86,10 @@
 
             <button 
                 type="submit"
+                id="submitBtn"
                 class="w-full py-4 px-6 bg-electric-cobalt text-white font-medium hover:bg-opacity-90 active:scale-98 transition-all duration-150 rounded-full text-center"
             >
-                Masuk ke Kasir
+                Masuk ke Aplikasi
             </button>
         </form>
     </div>

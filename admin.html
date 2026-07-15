@@ -143,6 +143,36 @@
                 </div>
             </div>
 
+            <!-- Metode Pembayaran Breakdown -->
+            <div class="bg-paper rounded-cards border border-concrete p-6 space-y-4">
+                <h3 class="text-md font-bold text-graphite flex items-center gap-2 border-b border-concrete pb-3">
+                    <i class="fas fa-wallet text-electric-cobalt"></i> Ringkasan Metode Pembayaran
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-bone border border-concrete p-4 rounded-cards flex items-center justify-between">
+                        <div class="text-left">
+                            <span class="text-[10px] font-bold text-ash uppercase tracking-wider">💵 Tunai</span>
+                            <h4 id="omsetTunai" class="text-lg font-black text-graphite mt-1">Rp 0</h4>
+                        </div>
+                        <span id="transaksiTunai" class="text-xs bg-paper border border-concrete px-2.5 py-1 rounded-full text-graphite font-bold">0 trx</span>
+                    </div>
+                    <div class="bg-bone border border-concrete p-4 rounded-cards flex items-center justify-between">
+                        <div class="text-left">
+                            <span class="text-[10px] font-bold text-ash uppercase tracking-wider">📱 QRIS</span>
+                            <h4 id="omsetQRIS" class="text-lg font-black text-graphite mt-1">Rp 0</h4>
+                        </div>
+                        <span id="transaksiQRIS" class="text-xs bg-paper border border-concrete px-2.5 py-1 rounded-full text-graphite font-bold">0 trx</span>
+                    </div>
+                    <div class="bg-bone border border-concrete p-4 rounded-cards flex items-center justify-between">
+                        <div class="text-left">
+                            <span class="text-[10px] font-bold text-ash uppercase tracking-wider">🏦 Transfer Bank</span>
+                            <h4 id="omsetTransfer" class="text-lg font-black text-graphite mt-1">Rp 0</h4>
+                        </div>
+                        <span id="transaksiTransfer" class="text-xs bg-paper border border-concrete px-2.5 py-1 rounded-full text-graphite font-bold">0 trx</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Laporan Keuangan Panel -->
             <div class="bg-paper rounded-cards border border-concrete p-6 space-y-6">
                 <h2 class="text-lg font-bold tracking-tight text-graphite flex items-center gap-2 border-b border-concrete pb-3">

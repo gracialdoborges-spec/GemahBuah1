@@ -17,6 +17,17 @@ function cekSesiLogin() {
     if (sesi) {
         currentUser = JSON.parse(sesi);
         tampilkanUserInfo(currentUser);
+        
+        // Sembunyikan FAB Admin jika rolenya PEMBELI
+        const adminFab = document.getElementById('adminFab');
+        if (adminFab) {
+            if (currentUser.role === 'PEMBELI') {
+                adminFab.classList.add('hidden');
+            } else {
+                adminFab.classList.remove('hidden');
+            }
+        }
+        
         inisialisasiApp();
     } else {
         window.location.href = 'login.html';
@@ -26,9 +37,11 @@ function cekSesiLogin() {
 function tampilkanUserInfo(user) {
     const userNameEl = document.getElementById('userName');
     const userAvatarEl = document.getElementById('userAvatar');
+    const userRoleEl = document.getElementById('userRole');
     const logoutBtn = document.getElementById('logoutBtn');
     if (userNameEl) userNameEl.innerHTML = user.username;
     if (userAvatarEl) userAvatarEl.innerHTML = user.username.charAt(0).toUpperCase();
+    if (userRoleEl) userRoleEl.innerHTML = user.role || 'KASIR';
     if (logoutBtn) logoutBtn.style.display = 'inline-block';
 }
 
@@ -350,13 +363,19 @@ async function selesaikanTransaksi() {
         return;
     }
 
-    const uangInput = document.getElementById('uangBayar');
-    const uang = parseFloat(uangInput?.value) || 0;
+    const metode = document.getElementById('metodePembayaran')?.value || 'Tunai';
     const total = keranjang.reduce((s, i) => s + (i.subtotal || 0), 0);
+    let uang = 0;
 
-    if (!uang || uang < total) {
-        showToast('Uang tidak cukup!', true);
-        return;
+    if (metode === 'Tunai') {
+        const uangInput = document.getElementById('uangBayar');
+        uang = parseFloat(uangInput?.value) || 0;
+        if (!uang || uang < total) {
+            showToast('Uang tidak cukup!', true);
+            return;
+        }
+    } else {
+        uang = total; // QRIS / Transfer exact payment
     }
 
     const kembalian = uang - total;
@@ -364,17 +383,19 @@ async function selesaikanTransaksi() {
     // Simpan order ke Supabase
     const transaksiBaru = {
         tanggal: new Date().toISOString(),
-        items: keranjang.map(i => ({
+        items: keranjang.map((i, idx) => ({
             nama: i.nama,
             beratGram: i.beratGram,
             beratKg: i.beratKg,
             harga: i.harga,
-            subtotal: i.subtotal
+            subtotal: i.subtotal,
+            ...(idx === 0 ? { metode_pembayaran: metode } : {})
         })),
         total: total,
         bayar: uang,
         kembalian: kembalian,
-        kasir: currentUser ? currentUser.username : 'admin'
+        // Append payment method langsung ke kasir username untuk kecocokan cepat
+        kasir: (currentUser ? currentUser.username : 'admin') + ` (${metode})`
     };
 
     showToast('⏳ Menyimpan transaksi...');
@@ -388,7 +409,7 @@ async function selesaikanTransaksi() {
     );
 
     const [orderResult, ...stokResults] = await Promise.all([
-        supabaseClient.from('orders').insert([transaksiBaru]),
+        supabaseClient.from('orders').insert([transaksiBaru]).select(),
         ...stokUpdates
     ]);
 
@@ -398,32 +419,209 @@ async function selesaikanTransaksi() {
         return;
     }
 
-    // Tampilkan struk via alert saja (cetak struk & pdf dihapus)
-    let struk = '🍍 GEMAH BUAH 🍎\n';
-    struk += '================================\n';
-    struk += new Date().toLocaleString('id-ID') + '\n';
-    struk += `Kasir: ${transaksiBaru.kasir}\n`;
-    struk += '================================\n\n';
-    keranjang.forEach(i => {
-        struk += `${i.nama}\n`;
-        struk += `${i.beratGram}gr (${i.beratKg}kg) x Rp ${formatRupiah(i.harga)} = Rp ${formatRupiah(i.subtotal)}\n\n`;
-    });
-    struk += '================================\n';
-    struk += `TOTAL   : Rp ${formatRupiah(total)}\n`;
-    struk += `BAYAR   : Rp ${formatRupiah(uang)}\n`;
-    struk += `KEMBALI : Rp ${formatRupiah(kembalian)}\n`;
-    struk += '================================\n';
-    struk += 'Terima Kasih!\nBelanja Lagi Ya!\n';
-    alert(struk);
+    // Ambil detail transaksi terdaftar dari DB
+    const insertedOrder = orderResult.data?.[0] || { id: 'TRX-' + Date.now(), tanggal: transaksiBaru.tanggal };
+    
+    // Simpan referensi transaksi terakhir untuk modal
+    window.terakhirTransaksi = {
+        id: insertedOrder.id,
+        tanggal: insertedOrder.tanggal,
+        total: total,
+        bayar: uang,
+        kembalian: kembalian,
+        kasir: transaksiBaru.kasir,
+        items: transaksiBaru.items,
+        metode: metode
+    };
 
+    // Tampilkan modal sukses
+    const shortId = insertedOrder.id.substring(0, 8).toUpperCase();
+    document.getElementById('modalOrderId').textContent = shortId;
+    document.getElementById('modalPaymentMethod').textContent = metode === 'Transfer' ? 'Transfer Bank BCA' : metode;
+    document.getElementById('modalTotal').textContent = `Rp ${formatRupiah(total)}`;
+    document.getElementById('successModal').classList.remove('hidden');
+
+    // Reset keranjang
     keranjang = [];
+    const uangInput = document.getElementById('uangBayar');
     if (uangInput) uangInput.value = '';
+    renderProduk();
     renderKeranjang();
     hitungTotal();
-    showToast('✅ Transaksi selesai!');
+    showToast('✅ Transaksi berhasil!');
 
     // Reload riwayat
     await loadRiwayat();
+}
+
+// ==================== METODE PEMBAYARAN DYNAMIC ====================
+function switchMetodePembayaran() {
+    const metode = document.getElementById('metodePembayaran')?.value || 'Tunai';
+    const panelTunai = document.getElementById('panelTunai');
+    const panelQRIS = document.getElementById('panelQRIS');
+    const panelTransfer = document.getElementById('panelTransfer');
+    const uangBayar = document.getElementById('uangBayar');
+
+    if (!panelTunai || !panelQRIS || !panelTransfer) return;
+
+    if (metode === 'Tunai') {
+        panelTunai.classList.remove('hidden');
+        panelQRIS.classList.add('hidden');
+        panelTransfer.classList.add('hidden');
+        if (uangBayar) uangBayar.required = true;
+    } else if (metode === 'QRIS') {
+        panelTunai.classList.add('hidden');
+        panelQRIS.classList.remove('hidden');
+        panelTransfer.classList.add('hidden');
+        if (uangBayar) {
+            uangBayar.required = false;
+            uangBayar.value = '';
+        }
+    } else if (metode === 'Transfer') {
+        panelTunai.classList.add('hidden');
+        panelQRIS.classList.add('hidden');
+        panelTransfer.classList.remove('hidden');
+        if (uangBayar) {
+            uangBayar.required = false;
+            uangBayar.value = '';
+        }
+    }
+}
+
+// ==================== ACTIONS DIALOG SUKSES ====================
+function tutupSuccessModal() {
+    document.getElementById('successModal').classList.add('hidden');
+}
+
+function cetakPDFTerakhir() {
+    if (!window.terakhirTransaksi) {
+        showToast('Data transaksi tidak ditemukan!', true);
+        return;
+    }
+    cetakStrukPDF(window.terakhirTransaksi);
+}
+
+function hubungiWATerakhir() {
+    if (!window.terakhirTransaksi) {
+        showToast('Data transaksi tidak ditemukan!', true);
+        return;
+    }
+    bukaKonfirmasiWhatsApp(window.terakhirTransaksi);
+}
+
+// ==================== GENERATE STRUK PDF ====================
+function cetakStrukPDF(transaksi) {
+    const { jsPDF } = window.jspdf;
+    
+    // Hitung tinggi halaman dinamis berdasarkan jumlah item
+    const itemHeight = 6;
+    const baseHeight = 90;
+    const pageHeight = baseHeight + (transaksi.items.length * itemHeight);
+    
+    // Buat PDF dengan lebar 80mm dan tinggi dinamis dalam mm (format struk kasir)
+    const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: [80, pageHeight]
+    });
+
+    // Font Styling
+    doc.setFont("courier", "bold");
+    doc.setFontSize(10);
+    doc.text("🍍 GEMAH BUAH 🍎", 40, 10, { align: "center" });
+    
+    doc.setFont("courier", "normal");
+    doc.setFontSize(7);
+    doc.text("Premium Fruit Store", 40, 14, { align: "center" });
+    doc.text("-------------------------------------", 40, 18, { align: "center" });
+    
+    // Meta Info
+    const tanggalStr = new Date(transaksi.tanggal).toLocaleString('id-ID');
+    doc.text(`Tgl   : ${tanggalStr}`, 5, 23);
+    doc.text(`ID    : ${transaksi.id.substring(0, 8).toUpperCase()}`, 5, 27);
+    doc.text(`Kasir : ${transaksi.kasir.split(' ')[0]}`, 5, 31);
+    doc.text(`Bayar : ${transaksi.metode === 'Transfer' ? 'Transfer Bank' : transaksi.metode}`, 5, 35);
+    doc.text("-------------------------------------", 40, 40, { align: "center" });
+
+    // Header Tabel Struk
+    doc.setFont("courier", "bold");
+    doc.text("Item", 5, 44);
+    doc.text("Qty(gr)", 35, 44);
+    doc.text("Harga", 52, 44);
+    doc.text("Subtotal", 75, 44, { align: "right" });
+    doc.text("-------------------------------------", 40, 48, { align: "center" });
+
+    // Daftar Item
+    doc.setFont("courier", "normal");
+    let currentY = 52;
+    
+    transaksi.items.forEach(i => {
+        // Nama item (dipotong jika kepanjangan)
+        const nama = i.nama.substring(0, 15);
+        doc.text(nama, 5, currentY);
+        doc.text(`${i.beratGram}g`, 35, currentY);
+        doc.text(`${formatRupiah(i.harga)}`, 52, currentY);
+        doc.text(`${formatRupiah(i.subtotal)}`, 75, currentY, { align: "right" });
+        currentY += 6;
+    });
+
+    doc.text("-------------------------------------", 40, currentY, { align: "center" });
+    currentY += 5;
+
+    // Total & Kembalian
+    doc.setFont("courier", "bold");
+    doc.text("TOTAL   :", 5, currentY);
+    doc.text(`Rp ${formatRupiah(transaksi.total)}`, 75, currentY, { align: "right" });
+    currentY += 5;
+    
+    doc.setFont("courier", "normal");
+    doc.text("BAYAR   :", 5, currentY);
+    doc.text(`Rp ${formatRupiah(transaksi.bayar)}`, 75, currentY, { align: "right" });
+    currentY += 5;
+    
+    doc.text("KEMBALI :", 5, currentY);
+    doc.text(`Rp ${formatRupiah(transaksi.kembalian)}`, 75, currentY, { align: "right" });
+    currentY += 8;
+
+    // Catatan Kaki
+    doc.setFont("courier", "bold");
+    doc.text("Terima Kasih!", 40, currentY, { align: "center" });
+    currentY += 4;
+    doc.text("Belanja Lagi Ya! 🥭", 40, currentY, { align: "center" });
+
+    // Simpan/Unduh file PDF
+    doc.save(`Struk-GemahBuah-${transaksi.id.substring(0, 8).toUpperCase()}.pdf`);
+}
+
+// ==================== BUKA KONFIRMASI WHATSAPP ====================
+function bukaKonfirmasiWhatsApp(transaksi) {
+    const adminPhone = '6281234567890'; // Nomor WA Business Admin
+    
+    let message = `*KONFIRMASI PESANAN - GEMAH BUAH*\n`;
+    message += `------------------------------------\n`;
+    message += `*No. Transaksi:* ${transaksi.id.substring(0, 8).toUpperCase()}\n`;
+    message += `*Tanggal:* ${new Date(transaksi.tanggal).toLocaleString('id-ID')}\n`;
+    message += `*Metode Pembayaran:* ${transaksi.metode === 'Transfer' ? 'Transfer Bank BCA' : transaksi.metode}\n`;
+    message += `*Status:* ${transaksi.metode === 'Tunai' ? 'LUNAS (Tunai)' : 'Menunggu Verifikasi Pembayaran'}\n`;
+    message += `------------------------------------\n`;
+    
+    transaksi.items.forEach(i => {
+        message += `• ${i.nama} (${i.beratGram}gr) - Rp ${formatRupiah(i.subtotal)}\n`;
+    });
+    
+    message += `------------------------------------\n`;
+    message += `*TOTAL TAGIHAN: Rp ${formatRupiah(transaksi.total)}*\n\n`;
+    
+    if (transaksi.metode === 'QRIS') {
+        message += `Saya telah melakukan scan QRIS dan membayar sebesar *Rp ${formatRupiah(transaksi.total)}*. Harap verifikasi dan proses pesanan saya. Terima kasih!`;
+    } else if (transaksi.metode === 'Transfer') {
+        message += `Saya telah melakukan transfer ke rekening BCA sebesar *Rp ${formatRupiah(transaksi.total)}*. Harap verifikasi dan proses pesanan saya. Terima kasih!`;
+    } else {
+        message += `Pesanan tunai telah diselesaikan. Terima kasih!`;
+    }
+    
+    const waUrl = `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank');
 }
 
 // ==================== RIWAYAT ====================
@@ -574,6 +772,7 @@ document.addEventListener('keydown', (e) => {
 document.addEventListener('DOMContentLoaded', () => {
     renderKeranjang();
     hitungTotal();
+    switchMetodePembayaran(); // Sinkronkan UI panel pembayaran di awal
 
     const uangBayar = document.getElementById('uangBayar');
     if (uangBayar) {
