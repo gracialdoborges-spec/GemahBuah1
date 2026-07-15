@@ -157,7 +157,8 @@ function renderProduk() {
     produkList.forEach(p => {
         const card = document.createElement('div');
         card.className = 'produk-card bg-paper border border-concrete rounded-cards p-4 cursor-pointer hover:-translate-y-1 transition-all duration-200';
-        card.setAttribute('onclick', `pilihProdukById(${p.id})`);
+        card.dataset.produkId = p.id;
+        card.addEventListener('click', (evt) => pilihProdukById(p.id, evt));
 
         const gambarUrl = p.gambar && p.gambar !== ''
             ? p.gambar
@@ -194,23 +195,44 @@ function renderProduk() {
             });
         });
     }
+
+    if (select) {
+        select.onchange = (event) => {
+            const selectedId = event.target.value;
+            if (selectedId) {
+                pilihProdukById(selectedId);
+            } else {
+                const hargaManual = document.getElementById('hargaManual');
+                if (hargaManual) hargaManual.value = '0';
+                hitungSubtotal();
+            }
+        };
+    }
 }
 
-function pilihProdukById(id) {
+let prevHarga = 0;
+let prevBerat = 1000;
+let syncInputInProgress = false;
+
+function pilihProdukById(id, evt) {
     const select = document.getElementById('pilihProduk');
     if (select && id) select.value = id;
     const produk = produkList?.find(p => p.id == id);
     if (produk) {
         const hargaManual = document.getElementById('hargaManual');
+        const beratManual = document.getElementById('beratManual');
         if (hargaManual) hargaManual.value = produk.hargaKilo || 0;
+        if (beratManual && !beratManual.value) beratManual.value = '1000';
+        if (hargaManual) prevHarga = parseFloat(hargaManual.value) || 0;
+        if (beratManual) prevBerat = parseFloat(beratManual.value) || 1000;
     }
     hitungSubtotal();
     
     document.querySelectorAll('.produk-card').forEach(c => {
         c.classList.remove('border-electric-cobalt', 'ring-2', 'ring-electric-cobalt');
     });
-    if (event && event.currentTarget) {
-        event.currentTarget.classList.add('border-electric-cobalt', 'ring-2', 'ring-electric-cobalt');
+    if (evt && evt.currentTarget) {
+        evt.currentTarget.classList.add('border-electric-cobalt', 'ring-2', 'ring-electric-cobalt');
     }
 }
 
@@ -223,10 +245,52 @@ function hitungSubtotal() {
     if (subtotalView) subtotalView.innerHTML = `Rp ${formatRupiah(subtotal)}`;
 }
 
+function sinkronHargaBerat(changedField) {
+    if (syncInputInProgress) return;
+    const hargaManualEl = document.getElementById('hargaManual');
+    const beratManualEl = document.getElementById('beratManual');
+    if (!hargaManualEl || !beratManualEl) return;
+
+    const harga = parseFloat(hargaManualEl.value) || 0;
+    const beratGram = parseFloat(beratManualEl.value) || 0;
+
+    syncInputInProgress = true;
+    if (changedField === 'harga' && prevHarga > 0) {
+        const ratio = harga / prevHarga;
+        if (ratio > 0) {
+            const nextBerat = Math.max(1, Math.round(prevBerat * ratio));
+            beratManualEl.value = nextBerat;
+            prevBerat = nextBerat;
+        }
+        prevHarga = harga;
+    } else if (changedField === 'berat' && prevBerat > 0) {
+        const ratio = beratGram / prevBerat;
+        if (ratio > 0) {
+            const nextHarga = Math.max(1, Math.round(prevHarga * ratio));
+            hargaManualEl.value = nextHarga;
+            prevHarga = nextHarga;
+        }
+        prevBerat = beratGram;
+    }
+
+    hitungSubtotal();
+    syncInputInProgress = false;
+}
+
 const hargaManualEl = document.getElementById('hargaManual');
 const beratManualEl = document.getElementById('beratManual');
-if (hargaManualEl) hargaManualEl.addEventListener('input', hitungSubtotal);
-if (beratManualEl) beratManualEl.addEventListener('input', hitungSubtotal);
+if (hargaManualEl) {
+    hargaManualEl.addEventListener('focus', () => {
+        prevHarga = parseFloat(hargaManualEl.value) || 0;
+    });
+    hargaManualEl.addEventListener('change', () => sinkronHargaBerat('harga'));
+}
+if (beratManualEl) {
+    beratManualEl.addEventListener('focus', () => {
+        prevBerat = parseFloat(beratManualEl.value) || 1000;
+    });
+    beratManualEl.addEventListener('input', () => sinkronHargaBerat('berat'));
+}
 
 // ==================== KERANJANG ====================
 function tambahKeKeranjang() {
@@ -621,7 +685,16 @@ function bukaKonfirmasiWhatsApp(transaksi) {
     }
     
     const waUrl = `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, '_blank');
+    try {
+        const newWindow = window.open(waUrl, '_blank', 'noopener,noreferrer');
+        if (!newWindow) {
+            console.warn('Popup blocked, redirecting current window to WhatsApp URL');
+            window.location.href = waUrl;
+        }
+    } catch (error) {
+        console.error('Gagal membuka WhatsApp:', error);
+        window.location.href = waUrl;
+    }
 }
 
 // ==================== RIWAYAT ====================
